@@ -1,0 +1,28 @@
+# Raw data (6.7 GB) – download with: python scripts/download_data.py
+ds003517/
+data/
+*.fdt
+*.set
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Derivatives / large outputs (regenerate from code)
+derivatives/
+*.fif
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+~$*.pptx
+
+# Paper PDF (copyrighted, Elsevier) – keep local, do not redistribute
+*.pdf
+
+# Empty course templates (get them from ILIAS)
+M?_NAME_NAME_NAME.pptx
