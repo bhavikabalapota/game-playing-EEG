@@ -2,7 +2,7 @@
 
 **EEG course WS 26/27** · [course milestones](https://www.s-ccs.de/course_EEG/milestones.html) · [project description](https://www.s-ccs.de/course_EEG/semesterproject.html)
 
-**Team:** Bhavika Balapota · Jasdeep Singh · Manmeet Kholi
+**Team:** Bhavika Balapota · Jasdeep Singh · Manmeet Kohli
 
 We re-analyse the EEG data from **Cavanagh & Castellanos (2016)**, *"Identification of canonical neural events during continuous gameplay of an 8-bit style video game"*, NeuroImage 133 ([doi:10.1016/j.neuroimage.2016.02.075](https://doi.org/10.1016/j.neuroimage.2016.02.075)), dataset [OpenNeuro ds003517](https://openneuro.org/datasets/ds003517). We use **MNE-Python** and a pipeline that deliberately differs from the authors', to test whether their result is robust.
 
@@ -14,8 +14,8 @@ We re-analyse the EEG data from **Cavanagh & Castellanos (2016)**, *"Identificat
 |---|---|---|---|
 | M1 | Paper, dataset, research question | ✅ submitted | `M1_Balapota_Singh_Kholi.pptx` |
 | M2 | Authors' vs our pipeline, data loaded, raw-data plot | ✅ ready to submit | `M2_Balapota_Singh_Kholi.pptx` |
-| M3 | Pipeline implemented, **one subject** analysed | ⏳ next | – |
-| M4 | Pipeline runs on **all subjects** + sanity checks | ⏳ | – |
+| M3 | Pipeline implemented, **one subject** analysed | ✅ ready to submit | `M3_Balapota_Singh_Kohli.pptx` |
+| M4 | Pipeline runs on **all subjects** + sanity checks | ⏳ next | – |
 | M5 | Replicated or not + one extra analysis | ⏳ | – |
 | Hand-in | Code + poster (deadline **10.03.2027**) | ⏳ | – |
 
@@ -61,6 +61,26 @@ python scripts/download_data.py --subjects 001     # just one subject to start
 
 The data lands in `./ds003517/` (BIDS format), which is git-ignored. **Never commit data.**
 
+### Run the pipeline (one subject)
+```bash
+python pipeline/01_preprocess.py --sub 001   # ~9 min: Zapline, filter, PyPREP (per run), ICA+ICLabel
+python pipeline/02_erp.py --sub 001          # ~3 min: events, 150 µV rejection, ERPs, rERPs, stats
+python pipeline/03_decoding.py --sub 001     # ~10 min: LDA decoding + transfer to game events
+python M3/plot_slide2_figs.py && python M3/make_logo.py
+python M3/make_slide.py                      # needs the ILIAS template saved as M3_NAME_NAME_NAME.pptx
+```
+Sanity checks that justify our choices (each writes `derivatives/sub-001/check_*.json`):
+```bash
+python pipeline/checks/check_zapline.py          # with vs without Zapline
+python pipeline/checks/check_rerp_simulation.py  # can rERPs recover known responses with our event timing?
+python pipeline/checks/check_autoreject.py       # why we dropped autoreject
+```
+All parameters (with a `Decision/Rationale` comment each) are in `pipeline/config.py`.
+Each subject gets `derivatives/sub-XXX/`: cleaned data (`*_clean_raw.fif`), ICA (`*_ica.fif`), evoked responses
+(`*_erp-ave.fif`), JSON reports (`*_preproc.json`, `*_erp.json`, `*_decoding.json`) and sanity figures in `figures/`.
+The scripts stop with an `AssertionError` when a sanity check fails (too many bad channels, 60 Hz left, wrong rank,
+above-chance decoding before the stimulus).
+
 ### Reproduce the M2 slides
 ```bash
 python M2/plot_template_figs.py   # -> M2/figures/*.png
@@ -81,11 +101,24 @@ python M2/fill_template.py        # -> M2_Balapota_Singh_Kholi.pptx
 │   └── download_data.py        # fetches ds003517 from OpenNeuro's public S3
 ├── M1_Balapota_Singh_Kholi.pptx
 ├── M2_Balapota_Singh_Kholi.pptx  # our M2 submission
+├── M3_Balapota_Singh_Kohli.pptx  # our M3 submission
+├── pipeline/
+│   ├── config.py               # ALL parameters + Decision/Rationale comments
+│   ├── 01_preprocess.py        # continuous preprocessing (one subject)
+│   ├── 02_erp.py               # events, epochs, ERPs, rERPs, statistics
+│   ├── 03_decoding.py          # time-resolved LDA + transfer to game events
+│   └── checks/                 # ablations / simulations behind our decisions
+├── M3/
+│   ├── make_slide.py           # fills the M3 ILIAS template (3 slides: pipeline, preprocessing checks, ERPs + decoding)
+│   ├── plot_slide2_figs.py     # raw-vs-processed + butterfly figures
+│   ├── make_logo.py            # the beans logo
+│   └── figures/
 ├── M2/
 │   ├── plot_template_figs.py   # continuous-EEG + PSD figures (sub-001)
 │   ├── fill_template.py        # builds the M2 deck from the template
 │   ├── figures/
 │   └── old_draft/              # first single-slide draft (superseded, ignore)
+├── derivatives/                # pipeline outputs (git-ignored, regenerate with the scripts)
 └── ds003517/                   # data (git-ignored, see Setup)
 ```
 
@@ -132,7 +165,7 @@ As we grow, put analysis notebooks in `notebooks/` and reusable functions in `sr
 
 1. **No gambling triggers in the EEG of `sub-002`, `sub-003`, `sub-005`.** The paper confirms this: "for three participants, triggers failed to occur in the gambling task", so all gambling analyses use **N = 14**. We do the same. `sub-001` has only 18 win / 17 loss, `sub-006` has 120/120 (three gambling blocks), and everyone else has 40/40.
 2. **The BIDS `trial_type` labels are wrong for `S 98`–`S100`.** `S 99` is labelled "GAME START" and `S100` "GAME OVER", but the authors' code defines 99 = GAME_OVER and 100+ = game start. `S 98` is labelled "STATUS" but means "enemy lost". **Use the trigger codes.**
-3. **40 ms trigger offset.** Photodiode tests showed a reliable 40 ms delay from trigger to screen change (paper, Methods). The authors shift every epoch by 20 samples (40 ms) in their code. We need to apply this too.
+3. **40 ms trigger offset.** Photodiode tests showed a reliable 40 ms delay from trigger to screen change (paper, Methods). The authors shift every epoch by 20 samples (40 ms) in their code. We apply it too (`TRIGGER_DELAY` in `pipeline/config.py`).
 4. **Repeated triggers.** Scraping along a wall fires `S 91` many times in a row (same for stars, `S 93`). The authors keep only the first if repeats are < 500 ms apart.
 5. **Events overlap.** At ~1.2 events/s, the responses to neighbouring events overlap. This matters for long epochs (the authors use −2 to 2 s).
 6. **EOG channels have very large slow drifts**, so plot them on their own scale. VEOG correlates strongly (r ≈ −0.75) with Fp1, so it does contain blinks.
@@ -163,16 +196,45 @@ Sources: paper section "Materials and methods"; authors' scripts `ExAAx_Preproce
 
 ---
 
-## Next steps (M3: one subject end-to-end)
+## M3 results: sub-001 (first subject, end-to-end)
 
-- [ ] Preprocess `sub-001` with our pipeline (run-01 and run-02).
-- [ ] Extra packages to add to `requirements.txt`: `mne-icalabel`, `pyprep`, `autoreject`, `meegkit`, `scikit-learn`.
-- [ ] Build the "null epochs": random gameplay time points, trial-count matched, away from real events.
-- [ ] Event handling: remove repeats, apply the 40 ms shift, map codes to names.
-- [ ] First ERPs for sub-001: oddball rare vs standard (P3 at Pz), win vs loss (FCz), game events.
-- [ ] Sanity check: does the oddball P3 peak at a plausible latency after the 40 ms shift?
-- [ ] First decoding attempt: train on oddball rare vs standard, test on game events.
-- [ ] M3 slide: updated pipeline table (changes highlighted) + first single-subject result.
+| Step | Result for sub-001 |
+|---|---|
+| Line noise | 60 Hz peak on worst channel 12.4 dB → 0.7 dB (Zapline, 6 components) |
+| Bad channels | PyPREP per run: FT9, FT10 bad in the lab run (none in the game run) → interpolated |
+| ICA | data rank 61 → 61 ICs; ICLabel (p > .80) removed 21: 2 eye, 1 channel noise, 18 muscle. Blink at Fp1: 198 → 18 µV |
+| Epochs | fixed 150 µV peak-to-peak: oddball 7 %, gambling 0 %, game 0.3 % dropped |
+| Events | 1.23 game events/s; 98 % of missile hits and 91 % of enemy crashes have another event within ±500 ms |
+| P3 (Pz, 300–500 ms) | rare − standard = +1.0 µV (37 vs 149 trials), n.s. Small in this subject (also with a minimal pipeline) |
+| RewP (FCz, 250–350 ms) | win − loss = +2.2 µV (18 vs 17 trials), expected direction, n.s. |
+| Game rERPs (Pz, 300–500 ms) | crash enemy +1.9 µV (plain average) → +0.6 µV (overlap-corrected); crash wall +0.9 → −0.4; missile hit +0.5 → 0.0; null +0.2 |
+| Decoding (oddball) | LDA rare vs standard: peak AUC 0.72 at 188 ms, barely above the permutation threshold (0.70); pre-stimulus AUC 0.50 (no leakage) |
+| Transfer to game | event vs null AUC (300–500 ms): crash enemy 0.63, crash wall 0.56, missile hit 0.57, **but controls too: ammo 0.59, star 0.54** → mostly "something happened", not "oddball-like". Not interpretable with one subject → M4 |
+
+### Review of our own choices (what we tested, not just assumed)
+
+| Question | Test | Answer |
+|---|---|---|
+| Does Zapline matter if we low-pass at 30 Hz anyway? | `checks/check_zapline.py`: whole pipeline with vs without Zapline (lab run) | Final P3 almost identical (+1.55 vs +1.59 µV, difference waves r = 0.97). **But without Zapline ICLabel calls 11 of 61 ICs "line noise"** and finds fewer brain ICs (12 vs 15). Keep it: it protects ICA, not the ERP. |
+| Is autoreject reliable here? | `checks/check_autoreject.py`: same epochs, 3 random seeds | **No.** Dropped 81 / 0 / 46 of 200 oddball epochs depending only on the seed (thresholds ~23 µV). Replaced by a fixed 150 µV peak-to-peak threshold (deterministic, same for all tasks, close to the authors' 3.3 %). |
+| Can rERPs separate overlapping game events (shoot → missile hit 22–490 ms)? | `checks/check_rerp_simulation.py`: known responses planted at the real event times + noise | **Yes.** rERP error 0.05–0.19 µV vs 0.38–0.54 µV for plain averages. The method is valid; *why* the real crash response shrinks so much is still open. |
+| How do we normalise the decoding data? | `03_decoding.py` | StandardScaler **inside** the CV pipeline (fit on training folds only, no leakage); equal LDA priors + ROC AUC for the 37/149 imbalance; label-permutation null (max over time). For the game: (A) training scaler vs (B) game z-scored with its own pooled stats (no labels). A vs B differ by ≤ 0.02 AUC: because we compare game events with game null epochs, a mean offset between lab and game cancels completely and scale differences barely matter. The game data does differ (SD ratio game/oddball median 0.59). |
+| Bad channels on concatenated runs? | lab run alone vs concatenated | Concatenated data (game = 47 of 61 min) **missed FT9/FT10**. Now detected per run, union interpolated. |
+| ICA component count? | rank check | Must equal the data rank (avg ref + interpolation remove dimensions); `rank="info"` gave 64 instead of 63/61 and produced junk ICs. |
+
+**Open questions for the M3 meeting**
+1. ICLabel removes 18 "muscle" ICs: too aggressive? (compare ERPs with eye/heart-only removal in M4)
+2. The oddball difference wave keeps growing until 0.8 s (left-lateral −, right-posterior +): artefact or a slow wave? Longer epochs needed?
+3. Is "game P3 mostly overlap" a plausible reading of the rERP result?
+
+## Next steps (M4: all subjects)
+
+- [ ] Run both scripts for all 17 subjects (`for s in 001 … 017`), collect the JSON reports into one table.
+- [ ] Sanity checks across subjects: bad channels, ICs removed, % epochs dropped, ICA topographies, ERPs incl. baseline.
+- [ ] Handle sub-002/003/005 (no gambling triggers) → gambling N = 14.
+- [ ] Group ERPs and comparison with the authors' Fig. 2/3.
+- [ ] Decoding at group level; try the authors' 48 ms windows to raise SNR; gambling classifier → game; keep the star/ammo controls.
+- [ ] Check whether removing 20 "muscle" ICs is too aggressive (compare ERPs with only eye/heart removal).
 
 Decided: where the authors' code and paper disagree, we follow the paper.
 

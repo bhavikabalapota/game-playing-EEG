@@ -4,3 +4,11 @@ scipy==1.13.1
 pandas==2.3.3
 matplotlib==3.9.4
 python-pptx==1.0.2
+# M3 preprocessing / analysis
+meegkit==0.1.9
+pyprep==0.4.3
+autoreject==0.4.3
+python-picard==0.8.2
+mne-icalabel==0.7.0
+onnxruntime==1.19.2
+scikit-learn==1.6.1
